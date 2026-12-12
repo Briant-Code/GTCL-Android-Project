@@ -37,7 +37,18 @@ jobs:
             exit 1
           fi
           echo "Menggunakan: ${SDKMANAGER}"
+
+          # sdkmanager may close stdin as soon as licenses are accepted.
+          # Do not let the resulting SIGPIPE from 'yes' fail this step.
+          set +o pipefail
           yes | "${SDKMANAGER}" --sdk_root="${ANDROID_HOME}" --licenses
+          LICENSE_STATUS=$?
+          set -o pipefail
+          if [ "${LICENSE_STATUS}" -ne 0 ] && [ "${LICENSE_STATUS}" -ne 141 ]; then
+            echo "Penerimaan lisensi gagal dengan status ${LICENSE_STATUS}"
+            exit "${LICENSE_STATUS}"
+          fi
+
           "${SDKMANAGER}" --sdk_root="${ANDROID_HOME}" \
             "platforms;android-35" \
             "build-tools;35.0.0" \
