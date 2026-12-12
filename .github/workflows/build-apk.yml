@@ -1,62 +1,39 @@
 name: Build GTCL APK
-
 on:
   workflow_dispatch:
   push:
     branches: [ main ]
-
 permissions:
   contents: read
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-
       - name: Install Android SDK packages
         shell: bash
         run: |
           set -euo pipefail
-          echo "ANDROID_HOME=${ANDROID_HOME}"
           SDKMANAGER="$(find "${ANDROID_HOME}/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
-          if [ -z "${SDKMANAGER}" ]; then
-            echo "sdkmanager tidak ditemukan di ${ANDROID_HOME}/cmdline-tools"
-            exit 1
-          fi
-          echo "Menggunakan: ${SDKMANAGER}"
-
-          # sdkmanager may close stdin as soon as licenses are accepted.
-          # Do not let the resulting SIGPIPE from 'yes' fail this step.
+          if [ -z "${SDKMANAGER}" ]; then echo "sdkmanager tidak ditemukan"; exit 1; fi
           set +o pipefail
           yes | "${SDKMANAGER}" --sdk_root="${ANDROID_HOME}" --licenses
           LICENSE_STATUS=$?
           set -o pipefail
-          if [ "${LICENSE_STATUS}" -ne 0 ] && [ "${LICENSE_STATUS}" -ne 141 ]; then
-            echo "Penerimaan lisensi gagal dengan status ${LICENSE_STATUS}"
-            exit "${LICENSE_STATUS}"
-          fi
-
-          "${SDKMANAGER}" --sdk_root="${ANDROID_HOME}" \
-            "platforms;android-35" \
-            "build-tools;35.0.0" \
-            "platform-tools"
-
+          if [ "${LICENSE_STATUS}" -ne 0 ] && [ "${LICENSE_STATUS}" -ne 141 ]; then exit "${LICENSE_STATUS}"; fi
+          "${SDKMANAGER}" --sdk_root="${ANDROID_HOME}" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
-
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
