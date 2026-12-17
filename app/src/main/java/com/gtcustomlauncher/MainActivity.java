@@ -125,7 +125,8 @@ public class MainActivity extends Activity {
     void stopLua(){stopRequested.set(true);if(runningTask!=null)runningTask.cancel(true);output+="\\n[Lua] Stop requested.";page("Console");toast("Stop requested. Gunakan Sleep() berkala dalam loop.");}
     void scriptsPage(){
         cardTitle("Lua Manager","SAVED .LUA SCRIPTS","Script disimpan di folder privat aplikasi. Pilih file untuk Run, Edit, atau Delete.");
-        Button newScript=primary("NEW LUA SCRIPT");newScript.setOnClickListener(v->editorPage());body.addView(newScript,margin(0,8,0,8));
+        Button newScript=primary("NEW LUA SCRIPT");newScript.setOnClickListener(v->editorPage());body.addView(newScript,margin(0,8,0,6));
+        Button importScript=small("IMPORT .LUA FROM STORAGE");importScript.setOnClickListener(v->{Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);pick.addCategory(Intent.CATEGORY_OPENABLE);pick.setType("*/*");startActivityForResult(pick,411);});body.addView(importScript,margin(0,0,0,8));
         File[] list=scripts.listFiles((d,n)->n.toLowerCase().endsWith(".lua"));
         if(list==null||list.length==0){body.addView(txt("No saved .lua files yet.",13,MUTED,false));return;}
         Arrays.sort(list,(a,b)->a.getName().compareToIgnoreCase(b.getName()));
@@ -137,6 +138,19 @@ public class MainActivity extends Activity {
             edit.setOnClickListener(v->{try{editorPage();editor.setText(new String(java.nio.file.Files.readAllBytes(f.toPath()),StandardCharsets.UTF_8));}catch(Exception e){toast(e.getMessage());}});
             del.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("Delete "+f.getName()+"?").setPositiveButton("Delete",(d,w)->{f.delete();scriptsPage();}).setNegativeButton("Cancel",null).show());
             body.addView(row,margin(0,0,0,4));
+        }
+    }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==411&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null){
+            android.net.Uri uri=data.getData();
+            try(InputStream in=getContentResolver().openInputStream(uri)){
+                String raw=uri.getLastPathSegment();if(raw==null)raw="imported.lua";int cut=raw.lastIndexOf('/');if(cut>=0)raw=raw.substring(cut+1);
+                raw=raw.replaceAll("[^a-zA-Z0-9._-]","_");if(!raw.toLowerCase().endsWith(".lua"))raw+=".lua";
+                File out=new File(scripts,raw);if(in==null)throw new IOException("File tidak dapat dibaca.");
+                try(FileOutputStream stream=new FileOutputStream(out)){byte[] buf=new byte[8192];int n;while((n=in.read(buf))>0)stream.write(buf,0,n);}
+                toast("Imported: "+raw);page("Lua Manager");
+            }catch(Exception e){toast("Import gagal: "+e.getMessage());}
         }
     }
     void save(String code){EditText name=new EditText(this);name.setSingleLine(true);name.setHint("namascript.lua");new AlertDialog.Builder(this).setTitle("Simpan script").setView(name).setPositiveButton("Simpan",(d,w)->{String n=name.getText().toString().trim().replaceAll("[^a-zA-Z0-9._-]","_");if(n.isEmpty())n="script";if(!n.endsWith(".lua"))n+=".lua";try(FileOutputStream o=new FileOutputStream(new File(scripts,n))){o.write(code.getBytes(StandardCharsets.UTF_8));toast("Tersimpan: "+n);}catch(Exception e){toast(e.getMessage());}}).setNegativeButton("Batal",null).show();}
