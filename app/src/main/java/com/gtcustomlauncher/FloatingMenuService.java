@@ -265,7 +265,7 @@ public class FloatingMenuService extends Service {
     private void openGrowtopia() {
         String target = getSharedPreferences("launcher_settings", MODE_PRIVATE).getString("target_package", "com.rtsoft.growtopia");
         Intent i = getPackageManager().getLaunchIntentForPackage(target);
-        if (i == null) appendLog("Aplikasi target tidak ditemukan: " + target");
+        if (i == null) appendLog("Aplikasi target tidak ditemukan: " + target);
         else {
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(i);
