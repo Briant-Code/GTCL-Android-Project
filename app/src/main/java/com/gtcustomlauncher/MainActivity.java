@@ -112,7 +112,7 @@ public class MainActivity extends Activity {
                 Globals g=JsePlatform.standardGlobals();
                 String[] blocked={"io","os","package","debug","luajava","dofile","loadfile","require"};
                 for(String k:blocked)g.set(k,LuaValue.NIL);
-                g.set("print",new VarArgFunction(){public Varargs invoke(Varargs a){for(int n=1;n<=a.narg();n++){if(n>1)log.append('\\t');log.append(a.arg(n).tojstring());}log.append('\\n');return LuaValue.NONE;}});
+                g.set("print",new VarArgFunction(){public Varargs invoke(Varargs a){for(int n=1;n<=a.narg();n++){if(n>1)log.append('\t');log.append(a.arg(n).tojstring());}log.append('\n');return LuaValue.NONE;}});
                 g.set("Sleep",new OneArgFunction(){public LuaValue call(LuaValue a){try{long ms=Math.max(0,Math.min(60000,a.checklong()));if(stopRequested.get())throw new InterruptedException();Thread.sleep(ms);if(stopRequested.get())throw new InterruptedException();return LuaValue.NIL;}catch(InterruptedException e){Thread.currentThread().interrupt();throw new RuntimeException("Script stopped");}}});
                 g.set("sleep",g.get("Sleep"));
                 g.load(code,"Lua Manager script").call();

@@ -210,8 +210,8 @@ public class FloatingMenuService extends Service {
                 for (String key : blocked) g.set(key, LuaValue.NIL);
                 g.set("print", new VarArgFunction() {
                     @Override public Varargs invoke(Varargs a) {
-                        for (int i=1;i<=a.narg();i++) { if (i>1) output.append('\\t'); output.append(a.arg(i).tojstring()); }
-                        output.append('\\n'); return LuaValue.NONE;
+                        for (int i=1;i<=a.narg();i++) { if (i>1) output.append('\t'); output.append(a.arg(i).tojstring()); }
+                        output.append('\n'); return LuaValue.NONE;
                     }
                 });
                 g.set("Sleep", new OneArgFunction() {
