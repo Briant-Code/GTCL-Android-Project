@@ -3,6 +3,9 @@ package com.gtcustomlauncher;
 import android.app.*;
 import android.os.Bundle;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.ResolveInfo;
+import java.util.List;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -23,12 +26,61 @@ public class MainActivity extends Activity {
     LinearLayout body; EditText editor; String output="GTCL console siap.\n"; File scripts; ExecutorService worker=Executors.newSingleThreadExecutor();
     public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);scripts=new File(getFilesDir(),"scripts");scripts.mkdirs(); shell(); home();}
     void shell(){LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(16),dp(16),dp(16),dp(10));root.setBackgroundColor(BG);
-        TextView brand=txt("GT CUSTOM LAUNCHER   •   v2.0",19,FG,true);root.addView(brand);root.addView(txt("Modern Lua workspace · No root",11,MUTED,false));
+        TextView brand=txt("GT CUSTOM LAUNCHER   •   v4.0",19,FG,true);root.addView(brand);root.addView(txt("Modern Lua workspace · No root",11,MUTED,false));
         body=new LinearLayout(this);body.setOrientation(1);ScrollView sc=new ScrollView(this);sc.addView(body);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout nav=new LinearLayout(this);String[] pages={"Home","Editor","Scripts","Console","API"};for(String p:pages){Button x=small(p);x.setOnClickListener(v->page(p));nav.addView(x,new LinearLayout.LayoutParams(0,dp(48),1));}root.addView(nav);setContentView(root);}
-    void page(String p){body.removeAllViews();switch(p){case "Home":home();break;case "Editor":editorPage();break;case "Scripts":scriptsPage();break;case "Console":consolePage();break;case "API":apiPage();break;}}
-    void home(){cardTitle("Dashboard","Build. Script. Explore.","GTCL memiliki Lua runtime, editor, penyimpanan script, console, dan API milik sendiri.");Button launch=primary("BUKA GROWTOPIA");launch.setOnClickListener(v->{Intent i=getPackageManager().getLaunchIntentForPackage("com.rtsoft.growtopia");if(i==null)new AlertDialog.Builder(this).setMessage("Growtopia resmi tidak ditemukan. Pastikan game sudah terpasang.").setPositiveButton("OK",null).show();else startActivity(i);});body.addView(launch,margin(0,10,0,10));cardTitle("MODULES","Lua Engine · Script Hub · Console","Semua modul berjalan di aplikasi GTCL.");cardTitle("INTEGRATION","Sandbox + API yang diizinkan","GTCL Lua API berjalan mandiri. Integrasi internal Growtopia memerlukan antarmuka resmi/izin yang sesuai.");}
-    void editorPage(){cardTitle("Lua Editor","SCRIPT WORKSPACE","Tulis Lua lalu jalankan di sandbox GTCL.");editor=new EditText(this);editor.setGravity(Gravity.TOP|Gravity.START);editor.setTextColor(FG);editor.setHintTextColor(MUTED);editor.setTypeface(Typeface.MONOSPACE);editor.setTextSize(13);editor.setMinLines(12);editor.setPadding(dp(12),dp(12),dp(12),dp(12));editor.setBackground(bg(CARD,12));editor.setText("print('Hello from GTCL v2.0')\ngtcl.log('API aktif')\ngtcl.notify('Script selesai')\nprint('Versi: '..gtcl.version())");body.addView(editor,margin(0,10,0,10));Button run=primary("RUN SCRIPT");run.setOnClickListener(v->runLua(editor.getText().toString()));body.addView(run);Button save=small("SAVE SCRIPT");save.setOnClickListener(v->save(editor.getText().toString()));body.addView(save);}
+        LinearLayout nav=new LinearLayout(this);String[] pages={"Home","Editor","Scripts","Console","API","Package"};for(String p:pages){Button x=small(p);x.setOnClickListener(v->page(p));nav.addView(x,new LinearLayout.LayoutParams(0,dp(48),1));}root.addView(nav);setContentView(root);}
+    void page(String p){body.removeAllViews();switch(p){case "Home":home();break;case "Editor":editorPage();break;case "Scripts":scriptsPage();break;case "Console":consolePage();break;case "API":apiPage();break;case "Package":packagePage();break;}}
+    void home(){cardTitle("Dashboard","Build. Script. Explore.","GTCL memiliki Lua runtime, editor, penyimpanan script, console, dan API milik sendiri.");Button launch=primary("OPEN TARGET APP");launch.setOnClickListener(v->launchTarget());body.addView(launch,margin(0,10,0,10));String pkg=prefs().getString("target_package","com.rtsoft.growtopia");String name=prefs().getString("game_name","Growtopia");cardTitle("TARGET APP",name,pkg);Button settings=small("PACKAGE PATH SETTINGS");settings.setOnClickListener(v->page("Package"));body.addView(settings);cardTitle("MODULES","Lua Engine · Script Hub · Console","Semua modul berjalan di aplikasi GTCL.");cardTitle("INTEGRATION","Sandbox + API yang diizinkan","GTCL Lua API berjalan mandiri. Integrasi internal Growtopia memerlukan antarmuka resmi/izin yang sesuai.");}
+    SharedPreferences prefs(){return getSharedPreferences("launcher_settings",MODE_PRIVATE);}
+    void packagePage(){
+        String pkg=prefs().getString("target_package","com.rtsoft.growtopia");
+        String name=prefs().getString("game_name","Growtopia");
+        cardTitle("Package Path","TARGET APPLICATION","Atur aplikasi yang dibuka oleh tombol Open Target App.");
+        body.addView(txt("Current Package: "+pkg,13,FG,true),margin(0,6,0,6));
+        body.addView(txt("Game Name: "+name,13,MUTED,false),margin(0,0,0,10));
+        Button choose=primary("CHANGE PACKAGE PATH · PILIH APLIKASI");
+        choose.setOnClickListener(v->chooseInstalledApp());body.addView(choose,margin(0,4,0,8));
+        Button manual=small("CHANGE PACKAGE · INPUT PACKAGE ID");
+        manual.setOnClickListener(v->editPackage());body.addView(manual,margin(0,0,0,8));
+        Button rename=small("CHANGE NAME GAME");
+        rename.setOnClickListener(v->editGameName());body.addView(rename,margin(0,0,0,8));
+        Button open=small("OPEN TARGET APP");open.setOnClickListener(v->launchTarget());body.addView(open,margin(0,0,0,8));
+        Button reset=small("RESET TO GROWTOPIA");reset.setOnClickListener(v->{prefs().edit().putString("target_package","com.rtsoft.growtopia").putString("game_name","Growtopia").apply();packagePage();});body.addView(reset);
+    }
+    void chooseInstalledApp(){
+        Intent query=new Intent(Intent.ACTION_MAIN);query.addCategory(Intent.CATEGORY_LAUNCHER);
+        List<ResolveInfo> apps=getPackageManager().queryIntentActivities(query,0);
+        java.util.Collections.sort(apps,(a,b)->String.valueOf(a.loadLabel(getPackageManager())).compareToIgnoreCase(String.valueOf(b.loadLabel(getPackageManager()))));
+        java.util.ArrayList<ResolveInfo> filtered=new java.util.ArrayList<>();
+        java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+        for(ResolveInfo r:apps){String p=r.activityInfo.packageName;if(p.equals(getPackageName()))continue;filtered.add(r);labels.add(String.valueOf(r.loadLabel(getPackageManager()))+"  ·  "+p);}
+        if(filtered.isEmpty()){toast("Tidak ada aplikasi yang bisa dibuka.");return;}
+        new AlertDialog.Builder(this).setTitle("Pilih aplikasi target").setItems(labels.toArray(new String[0]),(d,w)->{
+            ResolveInfo r=filtered.get(w);String p=r.activityInfo.packageName;String n=String.valueOf(r.loadLabel(getPackageManager()));
+            prefs().edit().putString("target_package",p).putString("game_name",n).apply();packagePage();toast("Target diubah: "+n);
+        }).setNegativeButton("Batal",null).show();
+    }
+    void editPackage(){
+        EditText input=new EditText(this);input.setSingleLine(true);input.setHint("contoh: com.rtsoft.growtopia");input.setText(prefs().getString("target_package","com.rtsoft.growtopia"));
+        new AlertDialog.Builder(this).setTitle("Change Package").setMessage("Masukkan package ID aplikasi target.").setView(input).setPositiveButton("Simpan",(d,w)->{
+            String p=input.getText().toString().trim();if(!p.matches("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)+")){toast("Format package ID tidak valid.");return;}
+            prefs().edit().putString("target_package",p).apply();packagePage();toast("Package disimpan.");
+        }).setNegativeButton("Batal",null).show();
+    }
+    void editGameName(){
+        EditText input=new EditText(this);input.setSingleLine(true);input.setHint("Nama game");input.setText(prefs().getString("game_name","Growtopia"));
+        new AlertDialog.Builder(this).setTitle("Change Name Game").setView(input).setPositiveButton("Simpan",(d,w)->{
+            String n=input.getText().toString().trim();if(n.isEmpty()){toast("Nama tidak boleh kosong.");return;}
+            prefs().edit().putString("game_name",n).apply();packagePage();
+        }).setNegativeButton("Batal",null).show();
+    }
+    void launchTarget(){
+        String p=prefs().getString("target_package","com.rtsoft.growtopia");
+        Intent i=getPackageManager().getLaunchIntentForPackage(p);
+        if(i==null){new AlertDialog.Builder(this).setMessage("Aplikasi tidak ditemukan atau tidak memiliki launcher activity: "+p).setPositiveButton("OK",null).show();return;}
+        try{startActivity(i);}catch(Exception e){toast("Gagal membuka aplikasi: "+e.getMessage());}
+    }
+    void editorPage(){cardTitle("Lua Editor","SCRIPT WORKSPACE","Tulis Lua lalu jalankan di sandbox GTCL.");editor=new EditText(this);editor.setGravity(Gravity.TOP|Gravity.START);editor.setTextColor(FG);editor.setHintTextColor(MUTED);editor.setTypeface(Typeface.MONOSPACE);editor.setTextSize(13);editor.setMinLines(12);editor.setPadding(dp(12),dp(12),dp(12),dp(12));editor.setBackground(bg(CARD,12));editor.setText("print('Hello from GTCL v4.0')\ngtcl.log('API aktif')\ngtcl.notify('Script selesai')\nprint('Versi: '..gtcl.version())");body.addView(editor,margin(0,10,0,10));Button run=primary("RUN SCRIPT");run.setOnClickListener(v->runLua(editor.getText().toString()));body.addView(run);Button save=small("SAVE SCRIPT");save.setOnClickListener(v->save(editor.getText().toString()));body.addView(save);}
     void runLua(String code){output="Running...\n";page("Console");worker.execute(()->{StringBuilder log=new StringBuilder();try{Globals g=JsePlatform.standardGlobals();String[] blocked={"io","os","package","debug","luajava","dofile","loadfile","require"};for(String k:blocked)g.set(k,LuaValue.NIL);
         g.set("print",new VarArgFunction(){public Varargs invoke(Varargs a){for(int n=1;n<=a.narg();n++){if(n>1)log.append('\t');log.append(a.arg(n).tojstring());}log.append('\n');return LuaValue.NONE;}});
         LuaTable api=new LuaTable();api.set("version",new OneArgFunction(){public LuaValue call(LuaValue a){return LuaValue.valueOf("2.0");}});api.set("appName",new OneArgFunction(){public LuaValue call(LuaValue a){return LuaValue.valueOf("GT Custom Launcher");}});api.set("log",new OneArgFunction(){public LuaValue call(LuaValue a){log.append("[GTCL] ").append(a.tojstring()).append('\n');return LuaValue.NONE;}});api.set("notify",new OneArgFunction(){public LuaValue call(LuaValue a){log.append("[NOTIFY] ").append(a.tojstring()).append('\n');return LuaValue.NONE;}});g.set("gtcl",api);g.load(code,"GTCL script").call();if(log.length()==0)log.append("Script selesai tanpa output.\n");log.append("\n[GTCL] Eksekusi selesai.");
