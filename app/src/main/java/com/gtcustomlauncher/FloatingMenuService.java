@@ -45,7 +45,7 @@ public class FloatingMenuService extends Service {
     private final ExecutorService luaWorker = Executors.newSingleThreadExecutor();
     private Future<?> runningTask;
     private final AtomicBoolean stopRequested = new AtomicBoolean(false);
-    private final StringBuilder logBuffer = new StringBuilder("GTCL Floating Console siap.\\n");
+    private final StringBuilder logBuffer = new StringBuilder("Lua Console ready.\\n");
     private File scriptsDir;
 
     private int dp(float n) { return (int)(n * getResources().getDisplayMetrics().density + 0.5f); }
@@ -140,7 +140,7 @@ public class FloatingMenuService extends Service {
         close.setOnClickListener(v -> hidePanel());
         panel.addView(head);
 
-        TextView hint = text("Lua berjalan di sandbox GTCL, terpisah dari proses game.", 10,
+        TextView hint = text("Lua runtime berjalan terpisah dari proses game.", 10,
             Color.rgb(160, 174, 198), false);
         panel.addView(hint);
 
