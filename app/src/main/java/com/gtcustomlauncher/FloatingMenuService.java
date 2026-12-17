@@ -31,6 +31,8 @@ import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class FloatingMenuService extends Service {
     private WindowManager wm;
@@ -41,6 +43,8 @@ public class FloatingMenuService extends Service {
     private boolean panelVisible = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService luaWorker = Executors.newSingleThreadExecutor();
+    private Future<?> runningTask;
+    private final AtomicBoolean stopRequested = new AtomicBoolean(false);
     private final StringBuilder logBuffer = new StringBuilder("GTCL Floating Console siap.\\n");
     private File scriptsDir;
 
@@ -145,9 +149,11 @@ public class FloatingMenuService extends Service {
         Button run = button("RUN LUA", true);
         Button scripts = button("SCRIPT HUB", false);
         Button launch = button("GROWTOPIA", false);
+        Button stop = button("STOP LUA", false);
         actions.addView(run, new LinearLayout.LayoutParams(0, dp(46), 1));
         actions.addView(scripts, new LinearLayout.LayoutParams(0, dp(46), 1));
         actions.addView(launch, new LinearLayout.LayoutParams(0, dp(46), 1));
+        actions.addView(stop, new LinearLayout.LayoutParams(0, dp(46), 1));
         panel.addView(actions);
 
         editor = new EditText(this);
@@ -173,6 +179,7 @@ public class FloatingMenuService extends Service {
         run.setOnClickListener(v -> executeLua(editor.getText().toString()));
         scripts.setOnClickListener(v -> showScripts());
         launch.setOnClickListener(v -> openGrowtopia());
+        stop.setOnClickListener(v -> stopLua());
 
         panelParams = params(-1, -2, Gravity.CENTER);
         panelParams.width = getResources().getDisplayMetrics().widthPixels - dp(28);
@@ -193,47 +200,49 @@ public class FloatingMenuService extends Service {
     }
 
     private void executeLua(String code) {
-        appendLog("Menjalankan script...");
-        luaWorker.execute(() -> {
+        stopRequested.set(false);
+        appendLog("Starting Lua script...");
+        runningTask = luaWorker.submit(() -> {
             StringBuilder output = new StringBuilder();
             try {
                 Globals g = JsePlatform.standardGlobals();
-                g.set("io", LuaValue.NIL); g.set("os", LuaValue.NIL);
-                g.set("package", LuaValue.NIL); g.set("debug", LuaValue.NIL);
-                g.set("luajava", LuaValue.NIL); g.set("dofile", LuaValue.NIL);
-                g.set("loadfile", LuaValue.NIL); g.set("require", LuaValue.NIL);
+                String[] blocked = {"io", "os", "package", "debug", "luajava", "dofile", "loadfile", "require"};
+                for (String key : blocked) g.set(key, LuaValue.NIL);
                 g.set("print", new VarArgFunction() {
                     @Override public Varargs invoke(Varargs a) {
-                        for (int i=1;i<=a.narg();i++) {
-                            if (i>1) output.append("\\t");
-                            output.append(a.arg(i).tojstring());
+                        for (int i=1;i<=a.narg();i++) { if (i>1) output.append('\\t'); output.append(a.arg(i).tojstring()); }
+                        output.append('\\n'); return LuaValue.NONE;
+                    }
+                });
+                g.set("Sleep", new OneArgFunction() {
+                    @Override public LuaValue call(LuaValue a) {
+                        try {
+                            long ms = Math.max(0, Math.min(60000, a.checklong()));
+                            if (stopRequested.get()) throw new InterruptedException();
+                            Thread.sleep(ms);
+                            if (stopRequested.get()) throw new InterruptedException();
+                            return LuaValue.NIL;
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            throw new RuntimeException("Script stopped");
                         }
-                        output.append("\\n"); return LuaValue.NONE;
                     }
                 });
-                org.luaj.vm2.LuaTable api = new org.luaj.vm2.LuaTable();
-                api.set("version", new OneArgFunction() {
-                    @Override public LuaValue call(LuaValue a) { return LuaValue.valueOf("3.0"); }
-                });
-                api.set("log", new OneArgFunction() {
-                    @Override public LuaValue call(LuaValue a) {
-                        output.append("[GTCL] ").append(a.tojstring()).append("\\n"); return LuaValue.NONE;
-                    }
-                });
-                api.set("notify", new OneArgFunction() {
-                    @Override public LuaValue call(LuaValue a) {
-                        output.append("[NOTICE] ").append(a.tojstring()).append("\\n"); return LuaValue.NONE;
-                    }
-                });
-                g.set("gtcl", api);
-                g.load(code, "GTCL floating script").call();
-                if (output.length()==0) output.append("Script selesai tanpa output.\\n");
-                output.append("Eksekusi selesai.");
+                g.set("sleep", g.get("Sleep"));
+                g.load(code, "Floating Lua script").call();
+                if (output.length()==0) output.append("Script finished.\\n");
+                output.append("Execution completed.");
             } catch (Throwable e) {
-                output.append("[ERROR] ").append(e.getMessage()==null ? e.getClass().getSimpleName() : e.getMessage());
+                output.append("[Lua] ").append(e.getMessage()==null ? e.getClass().getSimpleName() : e.getMessage());
             }
             appendLog(output.toString());
         });
+    }
+
+    private void stopLua() {
+        stopRequested.set(true);
+        if (runningTask != null) runningTask.cancel(true);
+        appendLog("Stop requested. Use Sleep(milliseconds) inside loops.");
     }
 
     private void appendLog(String value) {
@@ -279,6 +288,7 @@ public class FloatingMenuService extends Service {
     @Override public void onDestroy() {
         try { if (bubble != null) wm.removeView(bubble); } catch (Exception ignored) {}
         hidePanel();
+        stopRequested.set(true);
         luaWorker.shutdownNow();
         super.onDestroy();
     }
