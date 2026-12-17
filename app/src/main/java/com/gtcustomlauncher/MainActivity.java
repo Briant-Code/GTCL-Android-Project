@@ -28,6 +28,8 @@ import android.net.Uri;
 public class MainActivity extends Activity {
     final int BG=0xFF0C111C, CARD=0xFF172033, ACC=0xFF6597FF, FG=0xFFF0F4FC, MUTED=0xFF9AAAC3;
     LinearLayout body; EditText editor; String output="GTCL console siap.\n"; File scripts; ExecutorService worker=Executors.newSingleThreadExecutor();
+    private volatile Future<?> runningTask;
+    private final AtomicBoolean stopRequested = new AtomicBoolean(false);
     public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);scripts=new File(getFilesDir(),"scripts");scripts.mkdirs(); shell(); home();}
     void shell(){LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(16),dp(16),dp(16),dp(10));root.setBackgroundColor(BG);
         TextView brand=txt("GT CUSTOM LAUNCHER   •   v4.0",19,FG,true);root.addView(brand);root.addView(txt("Modern Lua workspace · No root",11,MUTED,false));
