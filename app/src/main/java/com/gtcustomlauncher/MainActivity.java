@@ -122,7 +122,7 @@ public class MainActivity extends Activity {
             String result=log.toString();runOnUiThread(()->{output=result;page("Console");});
         });
     }
-    void stopLua(){stopRequested.set(true);if(runningTask!=null)runningTask.cancel(true);output+="\\n[Lua] Stop requested.";consolePage();toast("Stop requested. Gunakan Sleep() berkala dalam loop.");}
+    void stopLua(){stopRequested.set(true);if(runningTask!=null)runningTask.cancel(true);output+="\\n[Lua] Stop requested.";page("Console");toast("Stop requested. Gunakan Sleep() berkala dalam loop.");}
     void scriptsPage(){
         cardTitle("Lua Manager","SAVED .LUA SCRIPTS","Script disimpan di folder privat aplikasi. Pilih file untuk Run, Edit, atau Delete.");
         Button newScript=primary("NEW LUA SCRIPT");newScript.setOnClickListener(v->editorPage());body.addView(newScript,margin(0,8,0,8));
